@@ -135,7 +135,7 @@ impl SchedExtBackend {
 
     /// Write accumulated decisions and scores into BPF maps.
     #[cfg(target_os = "linux")]
-    pub fn flush_to_bpf(&mut self, bpf: &mut aya::Bpf) -> Result<(), BackendError> {
+    pub fn flush_to_bpf(&mut self, bpf: &mut aya::Ebpf) -> Result<(), BackendError> {
         use crate::types::{MAP_SCHED_DECISIONS, MAP_TASK_SCORES};
         use aya::maps::HashMap as BpfHashMap;
 
@@ -353,8 +353,14 @@ mod tests {
             infer_task_type("valueos-log-collector -c loop", Some(0)),
             "background"
         );
-        assert_eq!(infer_task_type("valueos-trading-hog -c loop", Some(0)), "system");
-        assert_eq!(infer_task_type("valueos-trading-hog -c loop", Some(1000)), "user");
+        assert_eq!(
+            infer_task_type("valueos-trading-hog -c loop", Some(0)),
+            "system"
+        );
+        assert_eq!(
+            infer_task_type("valueos-trading-hog -c loop", Some(1000)),
+            "user"
+        );
         assert_eq!(infer_task_type("kworker/0:1", Some(0)), "system");
     }
 }

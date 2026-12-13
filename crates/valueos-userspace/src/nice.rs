@@ -234,9 +234,7 @@ mod tests {
     fn schedule_backend_is_object_safe() {
         let mut backend: Box<dyn ScheduleBackend> = Box::new(NiceBackend::dry_run());
         backend.apply(&decision("1", Priority::Medium)).unwrap();
-        backend
-            .refresh_scores(&[(TaskId::from("1"), 0.5)])
-            .unwrap();
+        backend.refresh_scores(&[(TaskId::from("1"), 0.5)]).unwrap();
     }
 
     #[test]

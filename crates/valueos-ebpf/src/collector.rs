@@ -87,7 +87,7 @@ impl EbpfCollector {
     #[cfg(target_os = "linux")]
     async fn start_aya(&self, tx: mpsc::Sender<TaskEvent>) -> anyhow::Result<()> {
         use aya::programs::TracePoint;
-        use aya::Bpf;
+        use aya::Ebpf;
         use std::path::Path;
 
         let bpf_path = Path::new(&self.config.bpf_program);
@@ -96,7 +96,7 @@ impl EbpfCollector {
         }
 
         // 加载 BPF 程序
-        let mut bpf = Bpf::load_file(bpf_path)?;
+        let mut bpf = Ebpf::load_file(bpf_path)?;
 
         // 附加 sched_switch tracepoint
         let program: &mut TracePoint = bpf
@@ -306,7 +306,10 @@ mod tests {
     fn parse_task_event_round_trips_wire_bytes() {
         let event = sample_event();
         let bytes = unsafe {
-            std::slice::from_raw_parts((&event as *const TaskEvent).cast::<u8>(), std::mem::size_of::<TaskEvent>())
+            std::slice::from_raw_parts(
+                (&event as *const TaskEvent).cast::<u8>(),
+                std::mem::size_of::<TaskEvent>(),
+            )
         };
 
         let parsed = parse_task_event(bytes).expect("wire bytes parse");

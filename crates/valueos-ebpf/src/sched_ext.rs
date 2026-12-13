@@ -81,7 +81,8 @@ impl SchedExtScheduler {
         let schedule_decision = self.priority_scheduler.decide(&task, value_vector, density);
 
         // 4. 更新缓存
-        self.task_cache.insert(task.pid, (std::time::Instant::now(), task));
+        self.task_cache
+            .insert(task.pid, (std::time::Instant::now(), task));
 
         // 5. 转换为 BPF map 格式（整数，避免浮点）
         SchedDecision {
@@ -101,7 +102,7 @@ impl SchedExtScheduler {
     #[cfg(target_os = "linux")]
     pub fn update_bpf_map(
         &self,
-        bpf: &mut aya::Bpf,
+        bpf: &mut aya::Ebpf,
         decisions: &[SchedDecision],
     ) -> anyhow::Result<()> {
         use crate::types::MAP_SCHED_DECISIONS;

@@ -296,9 +296,7 @@ mod tests {
     #[test]
     fn refresh_scores_accounts_pairs() {
         let mut backend = CgroupBackend::dry_run();
-        backend
-            .refresh_scores(&[(TaskId::from("3"), 0.9)])
-            .unwrap();
+        backend.refresh_scores(&[(TaskId::from("3"), 0.9)]).unwrap();
         assert_eq!(backend.scores().get("3"), Some(&0.9));
     }
 
@@ -315,8 +313,6 @@ mod tests {
     fn schedule_backend_is_object_safe() {
         let mut backend: Box<dyn ScheduleBackend> = Box::new(CgroupBackend::dry_run());
         backend.apply(&decision("1", Priority::Critical)).unwrap();
-        backend
-            .refresh_scores(&[(TaskId::from("1"), 0.9)])
-            .unwrap();
+        backend.refresh_scores(&[(TaskId::from("1"), 0.9)]).unwrap();
     }
 }
