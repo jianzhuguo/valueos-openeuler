@@ -89,7 +89,6 @@ impl EbpfCollector {
         use aya::programs::TracePoint;
         use aya::Bpf;
         use std::path::Path;
-        use std::sync::Arc;
 
         let bpf_path = Path::new(&self.config.bpf_program);
         if !bpf_path.exists() {
@@ -121,16 +120,65 @@ impl EbpfCollector {
             tp.attach("block", "block_rq_issue")?;
         }
 
-        // 启动 ring buffer 读取任务
-        let bpf = Arc::new(bpf);
-        let bpf_clone = bpf.clone();
+        // 从 "task_events" ring buffer 流式读取事件
+        let ring: aya::maps::RingBuf<_> = bpf
+            .take_map(crate::types::MAP_TASK_EVENTS)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "ring buffer map '{}' not found",
+                    crate::types::MAP_TASK_EVENTS
+                )
+            })?
+            .try_into()
+            .map_err(|e| {
+                anyhow::anyhow!(
+                    "map '{}' is not a ring buffer: {e}",
+                    crate::types::MAP_TASK_EVENTS
+                )
+            })?;
+
         tokio::spawn(async move {
-            // Ring buffer 读取逻辑
-            // 实际实现需要 aya 的 AsyncPerfEventArray
+            // bpf 必须活得比附加的 tracepoint 长，否则程序会被立刻卸载。
+            let _keepalive = bpf;
+            // SAFETY: RingBuf keeps its map fd open for as long as AsyncFd owns
+            // it; the fd is never closed or replaced while registered.
+            let mut ring = match unsafe { tokio::io::unix::AsyncFd::register(ring) } {
+                Ok(r) => r,
+                Err(err) => {
+                    let (_ring, err) = err.into_parts();
+                    tracing::error!("cannot register ring buffer: {err}");
+                    return;
+                }
+            };
             tracing::info!("BPF event loop started");
             loop {
-                tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-                // TODO: 从 ring buffer 读取事件并通过 tx 发送
+                let mut guard = match ring.readable_mut().await {
+                    Ok(g) => g,
+                    Err(err) => {
+                        tracing::error!("ring buffer poll failed: {err}");
+                        break;
+                    }
+                };
+                let mut events = Vec::new();
+                {
+                    let inner = guard.get_inner_mut();
+                    while let Some(record) = inner.next() {
+                        match parse_task_event(&record) {
+                            Some(event) => events.push(event),
+                            None => tracing::warn!(
+                                "dropping ring buffer record of {} bytes (TaskEvent is {})",
+                                record.len(),
+                                std::mem::size_of::<TaskEvent>()
+                            ),
+                        }
+                    }
+                }
+                guard.clear_ready();
+                for event in events {
+                    if tx.send(event).await.is_err() {
+                        return; // 采集器已停止
+                    }
+                }
             }
         });
 
@@ -225,4 +273,56 @@ pub struct ProcInfo {
     pub ppid: u32,
     pub uid: u32,
     pub command: String,
+}
+
+/// 解码一条 `task_events` ring buffer 记录；长度与 wire 类型不符时返回 `None`。
+#[cfg(any(target_os = "linux", test))]
+fn parse_task_event(record: &[u8]) -> Option<TaskEvent> {
+    if record.len() != std::mem::size_of::<TaskEvent>() {
+        return None;
+    }
+    // TaskEvent 是 repr(C) 纯数据，按字节拷出即可。
+    Some(unsafe { std::ptr::read_unaligned(record.as_ptr().cast::<TaskEvent>()) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::EventType;
+
+    fn sample_event() -> TaskEvent {
+        TaskEvent {
+            pid: 4242,
+            priority: 120,
+            timestamp_ns: 1_234_567_890,
+            cpu_usage_x10000: 4000,
+            memory_pages: 256,
+            io_wait_us: 1000,
+            event_type: EventType::SchedSwitch,
+        }
+    }
+
+    #[test]
+    fn parse_task_event_round_trips_wire_bytes() {
+        let event = sample_event();
+        let bytes = unsafe {
+            std::slice::from_raw_parts((&event as *const TaskEvent).cast::<u8>(), std::mem::size_of::<TaskEvent>())
+        };
+
+        let parsed = parse_task_event(bytes).expect("wire bytes parse");
+        assert_eq!(parsed.pid, event.pid);
+        assert_eq!(parsed.priority, event.priority);
+        assert_eq!(parsed.timestamp_ns, event.timestamp_ns);
+        assert_eq!(parsed.cpu_usage_x10000, event.cpu_usage_x10000);
+        assert_eq!(parsed.memory_pages, event.memory_pages);
+        assert_eq!(parsed.io_wait_us, event.io_wait_us);
+        assert_eq!(parsed.event_type, event.event_type);
+    }
+
+    #[test]
+    fn parse_task_event_rejects_wrong_size() {
+        assert!(parse_task_event(&[0u8; 3]).is_none());
+        let overlong = vec![0u8; std::mem::size_of::<TaskEvent>() + 1];
+        assert!(parse_task_event(&overlong).is_none());
+    }
 }

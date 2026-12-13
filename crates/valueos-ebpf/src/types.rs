@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 /// eBPF 采集的任务事件
 ///
 /// 对应内核 BPF 程序输出到 ring buffer 的数据结构。
-/// 字段布局与 BPF C 结构体保持一致（packed, no padding）。
+/// 布局是 `repr(C)` 自然对齐（含 padding）；BPF C 侧必须用同样的普通
+/// struct（不要 `__attribute__((packed))`），两侧 `sizeof` 必须一致，
+/// 读取端会按字节数校验并丢弃不匹配的记录。
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct TaskEvent {

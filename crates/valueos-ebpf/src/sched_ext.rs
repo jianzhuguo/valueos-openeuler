@@ -1,4 +1,4 @@
-﻿use crate::types::SchedDecision;
+use crate::types::SchedDecision;
 use valueos_core::density::{DensityCalculator, ResourceWeights};
 use valueos_core::priority::PriorityScheduler;
 use valueos_core::types::{Priority, TaskContext};
@@ -47,8 +47,8 @@ pub struct SchedExtScheduler {
     assessor: Box<dyn ValueAssessor>,
     density_calc: DensityCalculator,
     priority_scheduler: PriorityScheduler,
-    /// 任务缓存 (pid → 最近的 TaskContext)
-    task_cache: std::collections::HashMap<u32, TaskContext>,
+    /// 任务缓存 (pid → (最近出现时间, 最近的 TaskContext))
+    task_cache: std::collections::HashMap<u32, (std::time::Instant, TaskContext)>,
 }
 
 impl SchedExtScheduler {
@@ -81,7 +81,7 @@ impl SchedExtScheduler {
         let schedule_decision = self.priority_scheduler.decide(&task, value_vector, density);
 
         // 4. 更新缓存
-        self.task_cache.insert(task.pid, task);
+        self.task_cache.insert(task.pid, (std::time::Instant::now(), task));
 
         // 5. 转换为 BPF map 格式（整数，避免浮点）
         SchedDecision {
@@ -131,11 +131,15 @@ impl SchedExtScheduler {
         self.task_cache.len()
     }
 
-    /// 清理过期缓存
+    /// 清理过期缓存：丢弃超过 `max_age_secs` 未再出现的任务。
+    ///
+    /// 非有限或负的 `max_age_secs` 不清理任何条目。
     pub fn evict_stale(&mut self, max_age_secs: f64) {
-        // TODO: 基于时间戳清理
-        // 暂时保留所有缓存
-        let _ = max_age_secs;
+        let Ok(max_age) = std::time::Duration::try_from_secs_f64(max_age_secs) else {
+            return;
+        };
+        self.task_cache
+            .retain(|_, (seen_at, _)| seen_at.elapsed() < max_age);
     }
 }
 
@@ -244,5 +248,37 @@ mod tests {
     fn test_priority_to_u8() {
         assert_eq!(priority_to_u8(Priority::Critical), 0);
         assert_eq!(priority_to_u8(Priority::Background), 4);
+    }
+
+    #[test]
+    fn test_evict_stale_drops_old_entries() {
+        let config = SchedExtConfig::default();
+        let assessor = Box::new(RuleBasedAssessor::new());
+        let mut scheduler = SchedExtScheduler::new(config, assessor);
+
+        scheduler.process_event(make_task(1, 0.5, 0.1));
+        scheduler.process_event(make_task(2, 0.2, 0.3));
+        assert_eq!(scheduler.active_tasks(), 2);
+
+        // Fresh entries survive a realistic window.
+        scheduler.evict_stale(60.0);
+        assert_eq!(scheduler.active_tasks(), 2);
+
+        // A zero window keeps nothing.
+        scheduler.evict_stale(0.0);
+        assert_eq!(scheduler.active_tasks(), 0);
+    }
+
+    #[test]
+    fn test_evict_stale_ignores_non_finite_window() {
+        let config = SchedExtConfig::default();
+        let assessor = Box::new(RuleBasedAssessor::new());
+        let mut scheduler = SchedExtScheduler::new(config, assessor);
+
+        scheduler.process_event(make_task(7, 0.5, 0.1));
+        scheduler.evict_stale(f64::NAN);
+        scheduler.evict_stale(f64::INFINITY);
+        scheduler.evict_stale(-1.0);
+        assert_eq!(scheduler.active_tasks(), 1);
     }
 }
