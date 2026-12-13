@@ -73,6 +73,47 @@ cargo run -p valueos-linux-demo -- --ticks 3 --mock
 
 Each tick prints the SCHED_EXT wire table (pid / priority / slice / density) the kernel policy would consume. On a real host, load `valueos_bpf.o` and call `SchedExtBackend::flush_to_bpf` to publish it.
 
+### Sample run (`--mock`, 3 ticks)
+
+Mock workload used by the fallback feed:
+
+| pid | cpu | io_wait | role |
+|-----|-----|---------|------|
+| 2101 | 85% | 0.05 | CPU-heavy |
+| 2102 | 50% | 0.10 | balanced |
+| 2103 | 10% | 0.80 | IO-heavy |
+
+```text
+ValueOS Linux adapter demo
+==========================
+
+Assessment engine : rule-based
+Task source       : Mock event feed (development)
+Schedule backend  : SchedExtBackend (in-memory + BPF flush)
+
+[tick   1] sampled=3   applied=3   scores=3   active_tasks=3 avg_infer=0.01ms
+                 ┌──────┬──────────┬────────────┬──────────────┐
+                 │ pid  │ priority │ slice_us   │ density      │
+                 ├──────┼──────────┼────────────┼──────────────┤
+                 │ 2101 │ 1        │ 15000      │ 0.6048       │
+                 │ 2102 │ 1        │ 15000      │ 0.7103       │
+                 │ 2103 │ 0        │ 20000      │ 0.8998       │
+                 └──────┴──────────┴────────────┴──────────────┘
+[tick   2] sampled=3   applied=3   scores=3   active_tasks=3 avg_infer=0.01ms
+                 ┌──────┬──────────┬────────────┬──────────────┐
+                 │ pid  │ priority │ slice_us   │ density      │
+                 ├──────┼──────────┼────────────┼──────────────┤
+                 │ 2101 │ 1        │ 15000      │ 0.6048       │
+                 │ 2102 │ 1        │ 15000      │ 0.7103       │
+                 │ 2103 │ 0        │ 20000      │ 0.8998       │
+                 └──────┴──────────┴────────────┴──────────────┘
+
+Done. 2 ticks completed.
+```
+
+Density ranking follows `D = V / (R + ε)`: the IO-heavy task (2103) reaches
+`Critical` (20ms slice), while the CPU-heavy task (2101) stays `High` (15ms).
+
 ## Relationship to core
 
 ```toml
