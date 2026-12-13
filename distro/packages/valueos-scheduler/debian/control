@@ -1,0 +1,22 @@
+Source: valueos-scheduler
+Section: admin
+Priority: optional
+Maintainer: ValueOS Team <team@valueos.dev>
+Build-Depends: debhelper (>= 13), cargo, rustc, pkg-config, libssl-dev
+Standards-Version: 4.6.2
+
+Package: valueos-scheduler
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, linux-image (>= 6.12)
+Recommends: valueos-gui
+Description: ValueOS Value-Aware Scheduler
+ ValueOS is a machine-learning-driven Linux kernel scheduling framework
+ that performs value-aware task scheduling via eBPF and SCHED_EXT.
+ .
+ This package contains the scheduler daemon, CLI tool, and default models.
+ .
+ Features:
+  - ML-driven value assessment (3-dimensional scoring)
+  - Sub-2ms kernel-level scheduling decisions
+  - eBPF zero-overhead data collection
+  - Value density scheduling algorithm (D = V / R)

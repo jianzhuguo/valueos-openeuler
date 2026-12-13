@@ -1,0 +1,32 @@
+[Unit]
+Description=ValueOS Value-Aware Scheduler
+Documentation=https://github.com/jianzhuguo/valueos
+After=network.target
+Before=multi-user.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/valueos-scheduler --config /etc/valueos/scheduler.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+WatchdogSec=30
+
+# Security hardening
+NoNewPrivileges=no
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/log/valueos /run/valueos
+PrivateTmp=yes
+
+# Resource limits
+MemoryMax=100M
+CPUQuota=1%
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=valueos-scheduler
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,48 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    configure)
+        # Create valueos user/group
+        if ! getent group valueos >/dev/null 2>&1; then
+            addgroup --system valueos
+        fi
+        if ! getent passwd valueos >/dev/null 2>&1; then
+            adduser --system --ingroup valueos --no-create-home \
+                --home /var/lib/valueos valueos
+        fi
+
+        # Create directories
+        mkdir -p /etc/valueos
+        mkdir -p /var/log/valueos
+        mkdir -p /var/lib/valueos
+        mkdir -p /run/valueos
+        chown valueos:valueos /var/log/valueos /var/lib/valueos /run/valueos
+
+        # Install default config if not present
+        if [ ! -f /etc/valueos/scheduler.conf ]; then
+            cp /usr/share/valueos/config/scheduler.conf /etc/valueos/scheduler.conf
+        fi
+
+        # Install default model if not present
+        if [ ! -f /etc/valueos/model.onnx ] && [ -f /usr/share/valueos/models/community-3d-v1.onnx ]; then
+            cp /usr/share/valueos/models/community-3d-v1.onnx /etc/valueos/model.onnx
+        fi
+
+        # Reload systemd and enable service
+        systemctl daemon-reload
+        systemctl enable valueos-scheduler.service || true
+
+        echo "ValueOS scheduler installed. Start with: systemctl start valueos-scheduler"
+        ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

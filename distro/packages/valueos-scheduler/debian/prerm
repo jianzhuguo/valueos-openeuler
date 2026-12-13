@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    remove|upgrade|deconfigure)
+        # Stop service if running
+        if systemctl is-active --quiet valueos-scheduler.service 2>/dev/null; then
+            systemctl stop valueos-scheduler.service || true
+        fi
+        ;;
+
+    failed-upgrade)
+        ;;
+
+    *)
+        echo "prerm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

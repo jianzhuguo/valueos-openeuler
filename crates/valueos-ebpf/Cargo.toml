@@ -1,0 +1,25 @@
+[package]
+name = "valueos-ebpf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Linux kernel policy layer for ValueOS: eBPF collection and SCHED_EXT integration"
+keywords = ["ebpf", "sched-ext", "linux", "aya", "openEuler"]
+readme = "README.md"
+
+[dependencies]
+valueos-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+
+# aya-rs for eBPF user-space (Linux only)
+[target.'cfg(target_os = "linux")'.dependencies]
+aya = { version = "0.13", features = ["async_tokio"] }
+aya-log = "0.2"

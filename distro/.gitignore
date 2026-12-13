@@ -1,0 +1,9 @@
+# Build artifacts
+build/
+output/
+*.iso
+*.iso.sha256
+
+# Temporary files
+*.tmp
+*.log

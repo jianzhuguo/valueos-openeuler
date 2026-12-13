@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/valueos-ebpf",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["ValueOS Team <team@valueos.dev>"]
+repository = "https://github.com/jianzhuguo/valueos-openeuler"
+homepage = "https://github.com/jianzhuguo/valueos-openeuler"
+description = "Linux / openEuler kernel policy layer for ValueOS (eBPF + SCHED_EXT)"
+keywords = ["scheduler", "ebpf", "linux", "openEuler", "sched-ext"]
+categories = ["os"]
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+log = "0.4"
+chrono = "0.4"
+valueos-core = { version = "0.1.0", git = "https://github.com/jianzhuguo/valueos" }

@@ -1,0 +1,44 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+/build/
+/dist/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.eggs/
+
+# ML Models
+*.onnx
+*.pt
+*.pth
+*.bin
+!benchmark/**/*.onnx
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+
+# Docs
+/site/
