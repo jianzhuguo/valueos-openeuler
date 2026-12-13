@@ -75,13 +75,15 @@ Each tick prints the SCHED_EXT wire table (pid / priority / slice / density) the
 
 ### Sample run (`--mock`, 3 ticks)
 
-Mock workload used by the fallback feed:
+Mock workload used by the fallback feed. Wire fields are the raw
+`TaskEvent` values (`cpu_usage_x10000` is percent × 100, `io_wait_us`
+is microseconds):
 
-| pid | cpu | io_wait | role |
-|-----|-----|---------|------|
-| 2101 | 85% | 0.05 | CPU-heavy |
-| 2102 | 50% | 0.10 | balanced |
-| 2103 | 10% | 0.80 | IO-heavy |
+| pid | cpu_usage | io_wait_us | io_wait ratio | memory_pages | role |
+|-----|-----------|------------|---------------|--------------|------|
+| 2101 | 0.85 | 500 | 0.0005 | 1024 | CPU-heavy |
+| 2102 | 0.50 | 1000 | 0.0010 | 2048 | balanced |
+| 2103 | 0.10 | 8000 | 0.0080 | 512 | low-load |
 
 ```text
 ValueOS Linux adapter demo
@@ -111,8 +113,24 @@ Schedule backend  : SchedExtBackend (in-memory + BPF flush)
 Done. 2 ticks completed.
 ```
 
-Density ranking follows `D = V / (R + ε)`: the IO-heavy task (2103) reaches
-`Critical` (20ms slice), while the CPU-heavy task (2101) stays `High` (15ms).
+### How to read the densities
+
+All three tasks are labeled `user` (the mock feed has no `/proc` command
+names, so `infer_task_type` falls back to `user`). Ranking is therefore
+driven almost entirely by **resource cost in the denominator** of
+`D = V / (R + ε)`:
+
+| pid | V (≈) | R (≈) | D = V / (R + 0.5) | tier |
+|-----|-------|-------|-------------------|------|
+| 2103 | 0.49 | 0.04 | 0.90 | Critical (20ms) |
+| 2102 | 0.50 | 0.20 | 0.71 | High (15ms) |
+| 2101 | 0.51 | 0.34 | 0.60 | High (15ms) |
+
+So in this run the **lowest-load task wins**. That is the current
+formula's cost-efficiency behavior, not an IO-vs-CPU preference —
+`io_wait` for all three is under 1%, so urgency (`emotion`) is small.
+Tuning the value/resource weights is discussed alongside the core
+density formula.
 
 ## Relationship to core
 
