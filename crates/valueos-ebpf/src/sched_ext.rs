@@ -1,4 +1,4 @@
-use crate::types::SchedDecision;
+﻿use crate::types::SchedDecision;
 use valueos_core::density::{DensityCalculator, ResourceWeights};
 use valueos_core::priority::PriorityScheduler;
 use valueos_core::types::{Priority, TaskContext};
@@ -139,7 +139,7 @@ impl SchedExtScheduler {
     }
 }
 
-fn priority_to_u8(p: Priority) -> u8 {
+pub(crate) fn priority_to_u8(p: Priority) -> u8 {
     match p {
         Priority::Critical => 0,
         Priority::High => 1,

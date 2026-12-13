@@ -88,6 +88,8 @@ impl EbpfCollector {
     async fn start_aya(&self, tx: mpsc::Sender<TaskEvent>) -> anyhow::Result<()> {
         use aya::programs::TracePoint;
         use aya::Bpf;
+        use std::path::Path;
+        use std::sync::Arc;
 
         let bpf_path = Path::new(&self.config.bpf_program);
         if !bpf_path.exists() {
