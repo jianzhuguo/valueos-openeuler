@@ -1,7 +1,8 @@
-[workspace]
+﻿[workspace]
 resolver = "2"
 members = [
     "crates/valueos-ebpf",
+    "crates/valueos-linux-demo",
 ]
 
 [workspace.package]
@@ -26,3 +27,4 @@ tracing-subscriber = "0.3"
 log = "0.4"
 chrono = "0.4"
 valueos-core = { version = "0.1.0", git = "https://github.com/jianzhuguo/valueos" }
+valueos-scheduler = { version = "0.1.0", git = "https://github.com/jianzhuguo/valueos" }

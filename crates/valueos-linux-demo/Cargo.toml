@@ -1,0 +1,25 @@
+[package]
+name = "valueos-linux-demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Linux adapter demo: wire ValueOSRuntime to eBPF collection and SCHED_EXT policy"
+keywords = ["demo", "scheduler", "ebpf", "sched-ext", "linux"]
+publish = false
+
+[[bin]]
+name = "valueos-linux-demo"
+path = "src/main.rs"
+
+[dependencies]
+valueos-core = { workspace = true }
+valueos-scheduler = { workspace = true }
+valueos-ebpf = { path = "../valueos-ebpf" }
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"

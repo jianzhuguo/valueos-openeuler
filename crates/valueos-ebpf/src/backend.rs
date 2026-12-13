@@ -1,4 +1,4 @@
-//! Linux implementations of the valueos-core integration contract.
+﻿//! Linux implementations of the valueos-core integration contract.
 //!
 //! These adapters sample tasks and apply decisions only. Scoring stays in
 //! core (`ValueAssessor`, density formula); this module converts between
@@ -113,6 +113,11 @@ impl SchedExtBackend {
     /// Last decision recorded for `pid`, if any.
     pub fn decision_for(&self, pid: u32) -> Option<&SchedDecision> {
         self.decisions.get(&pid)
+    }
+
+    /// All decisions currently pending / recorded, for display and tests.
+    pub fn decisions(&self) -> impl Iterator<Item = &SchedDecision> {
+        self.decisions.values()
     }
 
     /// Last score recorded for `pid` (scaled by 10000).

@@ -55,6 +55,24 @@ cargo test --workspace
 
 Kernel-side SCHED_EXT verification requires **Linux 6.12+**.
 
+## Linux adapter demo
+
+`valueos-linux-demo` wires the full loop through `ValueOSRuntime`:
+
+```text
+EbpfCollector → LinuxTaskSource → ValueOSRuntime → SchedExtBackend → BPF maps
+```
+
+```bash
+# 5 ticks against the real collector (falls back to mock if BPF is absent)
+cargo run -p valueos-linux-demo -- --ticks 5
+
+# force the mock event feed
+cargo run -p valueos-linux-demo -- --ticks 3 --mock
+```
+
+Each tick prints the SCHED_EXT wire table (pid / priority / slice / density) the kernel policy would consume. On a real host, load `valueos_bpf.o` and call `SchedExtBackend::flush_to_bpf` to publish it.
+
 ## Relationship to core
 
 ```toml
