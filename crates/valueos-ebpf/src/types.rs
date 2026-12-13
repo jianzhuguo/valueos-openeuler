@@ -60,6 +60,10 @@ pub struct SchedDecision {
     pub density_x10000: u32,
 }
 
+/// Wire type for BPF map values: plain `#[repr(C)]` data, no padding surprises.
+#[cfg(target_os = "linux")]
+unsafe impl aya::Pod for SchedDecision {}
+
 /// BPF map 名称常量
 pub const MAP_TASK_EVENTS: &str = "task_events";
 pub const MAP_SCHED_DECISIONS: &str = "sched_decisions";

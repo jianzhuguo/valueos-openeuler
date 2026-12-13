@@ -1,4 +1,4 @@
-﻿//! Linux implementations of the valueos-core integration contract.
+//! Linux implementations of the valueos-core integration contract.
 //!
 //! These adapters sample tasks and apply decisions only. Scoring stays in
 //! core (`ValueAssessor`, density formula); this module converts between
@@ -224,10 +224,12 @@ fn parse_pid(task_id: &str) -> Result<u32, BackendError> {
 
 fn infer_task_type(command: &str, uid: Option<u32>) -> String {
     // Light heuristics only for labeling; scoring is entirely core's job.
-    if command.starts_with("k") || uid == Some(0) {
-        "system".to_string()
-    } else if command.contains("log") || command.contains("backup") {
+    // Specific command keywords come first: a root-owned log shipper is
+    // still background, and the uid rule would swallow it whole.
+    if command.contains("log") || command.contains("backup") {
         "background".to_string()
+    } else if command.starts_with("k") || uid == Some(0) {
+        "system".to_string()
     } else {
         "user".to_string()
     }
@@ -343,5 +345,16 @@ mod tests {
                 .unwrap();
         }
         assert!(backend.decision_for(555).is_some());
+    }
+
+    #[test]
+    fn infer_task_type_prefers_command_keywords_over_uid() {
+        assert_eq!(
+            infer_task_type("valueos-log-collector -c loop", Some(0)),
+            "background"
+        );
+        assert_eq!(infer_task_type("valueos-trading-hog -c loop", Some(0)), "system");
+        assert_eq!(infer_task_type("valueos-trading-hog -c loop", Some(1000)), "user");
+        assert_eq!(infer_task_type("kworker/0:1", Some(0)), "system");
     }
 }

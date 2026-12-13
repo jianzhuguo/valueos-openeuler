@@ -1,8 +1,9 @@
-﻿[workspace]
+[workspace]
 resolver = "2"
 members = [
     "crates/valueos-ebpf",
     "crates/valueos-linux-demo",
+    "crates/valueos-userspace",
 ]
 
 [workspace.package]

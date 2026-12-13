@@ -1,0 +1,17 @@
+[package]
+name = "valueos-userspace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "L2 userspace policy layer for ValueOS: nice and cgroup cpu.weight actuation"
+keywords = ["nice", "cgroup", "scheduler", "linux", "openEuler"]
+
+[dependencies]
+valueos-core = { workspace = true }
+tracing = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

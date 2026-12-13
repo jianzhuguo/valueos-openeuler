@@ -27,6 +27,7 @@ Scoring (`ValueAssessor`, density formula, priority semantics) **must not be rei
 | Crate | Description |
 |-------|-------------|
 | `valueos-ebpf` | eBPF data collection (`TaskSource`) and SCHED_EXT scheduler integration (`ScheduleBackend`) |
+| `valueos-userspace` | L2 userspace bypass: `NiceBackend` / `CgroupBackend` actuation (`ScheduleBackend`) |
 
 ### valueos-ebpf
 
@@ -35,6 +36,13 @@ Scoring (`ValueAssessor`, density formula, priority semantics) **must not be rei
 | `collector` | Task sampling from eBPF / `/proc` into `TaskContext` |
 | `sched_ext` | Apply `ScheduleDecision`, refresh BPF score maps |
 | `types` | Event / decision wire types shared with BPF maps |
+
+### valueos-userspace
+
+| Module | Responsibility |
+|--------|----------------|
+| `nice` | Map `Priority` → `nice(2)` per task |
+| `cgroup` | Map `Priority` → cgroup v2 `cpu.weight` per task |
 
 ## Distro integration
 
@@ -69,6 +77,13 @@ cargo run -p valueos-linux-demo -- --ticks 5
 
 # force the mock event feed
 cargo run -p valueos-linux-demo -- --ticks 3 --mock
+
+# L2 userspace bypass: actuate through nice / cgroup cpu.weight instead of BPF
+cargo run -p valueos-linux-demo -- --apply nice --ticks 5
+cargo run -p valueos-linux-demo -- --apply cgroup --dry-run --ticks 5
+
+# drive real pids through the mock feed (used by the L2 A/B bench)
+cargo run -p valueos-linux-demo -- --apply nice --pids 1234,5678 --ticks 5
 ```
 
 Each tick prints the SCHED_EXT wire table (pid / priority / slice / density) the kernel policy would consume. On a real host, load `valueos_bpf.o` and call `SchedExtBackend::flush_to_bpf` to publish it.
@@ -131,6 +146,34 @@ formula's cost-efficiency behavior, not an IO-vs-CPU preference —
 `io_wait` for all three is under 1%, so urgency (`emotion`) is small.
 Tuning the value/resource weights is discussed alongside the core
 density formula.
+
+## L2 userspace bypass (nice / cgroup)
+
+Before committing policy to the kernel (L3 / SCHED_EXT), `valueos-userspace`
+applies the same `ScheduleDecision`s through stock-kernel knobs (`--apply nice`
+/ `--apply cgroup` on the demo). `apply` only maps — scoring stays in core:
+
+| Priority | nice | cpu.weight |
+|----------|------|------------|
+| Critical | -10 | 800 |
+| High | -5 | 400 |
+| Medium | 0 | 100 |
+| Low | 5 | 50 |
+| Background | 10 | 10 |
+
+- `NiceBackend` — `setpriority(2)` per task; boosts need root / `CAP_SYS_NICE`.
+- `CgroupBackend` — per-task cgroup v2 `cpu.weight` under `<root>/valueos/<pid>`.
+- Time slices are recorded for reporting only: CFS has no userspace time-slice
+  knob (that is L3's job). Refusals are recorded per task and never abort the tick.
+
+Measure the win on a real Linux host:
+
+```bash
+sudo ./scripts/l2-nice-bench.sh
+```
+
+The bench competes an "important" task against a noisy background hog and
+prints the CPU-share / throughput change once ValueOS nice values are applied.
 
 ## Relationship to core
 

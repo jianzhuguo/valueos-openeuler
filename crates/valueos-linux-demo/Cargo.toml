@@ -18,6 +18,7 @@ path = "src/main.rs"
 valueos-core = { workspace = true }
 valueos-scheduler = { workspace = true }
 valueos-ebpf = { path = "../valueos-ebpf" }
+valueos-userspace = { path = "../valueos-userspace" }
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
